@@ -1,4 +1,5 @@
 
+
 using UnityEngine;
 
 public class RoomExitTrigger : MonoBehaviour
@@ -9,8 +10,11 @@ public class RoomExitTrigger : MonoBehaviour
     public Transform targetSpawnPoint;
 
     [Header("Door Lock")]
-    public bool requiresPuzzle;
-    public bool puzzleSolved;
+    public bool requiresPuzzle = true;
+    public bool puzzleSolved = false;
+
+    [Tooltip("Eindeutige ID des Rätsels, das diese Tür öffnet.")]
+    public string requiredPuzzleId;
 
     private bool playerInside;
 
@@ -36,7 +40,8 @@ public class RoomExitTrigger : MonoBehaviour
 
         if (requiresPuzzle && !puzzleSolved)
         {
-            Debug.Log("Dieser Durchgang ist noch verschlossen!");
+            Debug.Log("Dieser Durchgang ist noch verschlossen: "
+                      + gameObject.name);
             return;
         }
 
@@ -44,16 +49,38 @@ public class RoomExitTrigger : MonoBehaviour
             targetRoom == null ||
             targetSpawnPoint == null)
         {
-            Debug.LogWarning("RoomExitTrigger: Referenzen fehlen!");
+            Debug.LogWarning(
+                "RoomExitTrigger: Referenzen fehlen bei "
+                + gameObject.name);
             return;
         }
 
         roomManager.ChangeRoom(targetRoom, targetSpawnPoint);
     }
 
-    public void UnlockDoor()
+    public void UnlockDoor(string solvedPuzzleId)
     {
+        if (!requiresPuzzle)
+            return;
+
+        if (string.IsNullOrWhiteSpace(requiredPuzzleId))
+        {
+            Debug.LogWarning(
+                "Keine Rätsel-ID für Tür " + gameObject.name
+                + " eingetragen!");
+            return;
+        }
+
+        if (solvedPuzzleId != requiredPuzzleId)
+            return;
+
         puzzleSolved = true;
-        Debug.Log("Der Durchgang ist jetzt freigeschaltet!");
+
+        Debug.Log(
+            "Tür " + gameObject.name
+            + " wurde durch Rätsel " + solvedPuzzleId
+            + " freigeschaltet!");
+
+        TryChangeRoom();
     }
 }
