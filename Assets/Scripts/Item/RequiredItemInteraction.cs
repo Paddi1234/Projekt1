@@ -1,3 +1,4 @@
+
 using System.Collections;
 using UnityEngine;
 
@@ -5,8 +6,6 @@ public class RequiredItemInteraction : InvestigationObject
 {
     [Header("Required Item")]
     public ItemData requiredItem;
-
-    [Tooltip("Soll das Item nach erfolgreicher Verwendung entfernt werden?")]
     public bool consumeItem = true;
 
     [Header("No Item Selected - German")]
@@ -40,7 +39,6 @@ public class RequiredItemInteraction : InvestigationObject
     public AudioClip[] successEnglishAudioClips;
 
     [Header("Optional Result Image")]
-    [Tooltip("Nur verwenden, wenn kein verknüpftes Inspectable den Bildwechsel übernimmt.")]
     public Sprite resultImage;
 
     [Header("Objects To Hide")]
@@ -54,6 +52,13 @@ public class RequiredItemInteraction : InvestigationObject
 
     [Header("Inspectables To Mark Completed")]
     public Inspectable[] inspectablesToMarkCompleted;
+
+    [Header("Doors To Unlock")]
+    [Tooltip("Eindeutige ID dieses Rätsels.")]
+    public string puzzleId;
+
+    [Tooltip("Türen, die dieses Rätsel freischaltet.")]
+    public RoomExitTrigger[] doorsToUnlock;
 
     [Header("Interaction")]
     public bool onlyOnce = true;
@@ -75,7 +80,6 @@ public class RequiredItemInteraction : InvestigationObject
     {
         isInteracting = true;
 
-        // Interaktionssound
         if (AudioManager.Instance != null &&
             interactionSound != null)
         {
@@ -83,15 +87,11 @@ public class RequiredItemInteraction : InvestigationObject
         }
 
         if (soundDelay > 0f)
-        {
             yield return new WaitForSecondsRealtime(soundDelay);
-        }
 
-        // Inventar prüfen
         if (InventoryManager.Instance == null)
         {
             Debug.LogWarning("Kein InventoryManager gefunden!");
-
             isInteracting = false;
             yield break;
         }
@@ -99,7 +99,6 @@ public class RequiredItemInteraction : InvestigationObject
         ItemData selectedItem =
             InventoryManager.Instance.GetSelectedItem();
 
-        // Kein Item ausgewählt
         if (selectedItem == null)
         {
             ShowDialogue(
@@ -113,7 +112,6 @@ public class RequiredItemInteraction : InvestigationObject
             yield break;
         }
 
-        // Falsches Item ausgewählt
         if (requiredItem == null || selectedItem != requiredItem)
         {
             ShowDialogue(
@@ -129,15 +127,10 @@ public class RequiredItemInteraction : InvestigationObject
 
         // Richtiges Item verwendet
         if (consumeItem)
-        {
             InventoryManager.Instance.RemoveItem(requiredItem);
-        }
         else
-        {
             InventoryManager.Instance.DeselectItem();
-        }
 
-        // Objekte verstecken
         if (objectsToHide != null)
         {
             foreach (GameObject obj in objectsToHide)
@@ -147,7 +140,6 @@ public class RequiredItemInteraction : InvestigationObject
             }
         }
 
-        // Neue Objekte anzeigen
         if (objectsToShow != null)
         {
             foreach (GameObject obj in objectsToShow)
@@ -157,7 +149,6 @@ public class RequiredItemInteraction : InvestigationObject
             }
         }
 
-        // Prüfen, ob ein Inspectable den Bildwechsel übernimmt
         bool hasInspectableStateChange = false;
 
         if (inspectablesToMarkSolved != null)
@@ -178,7 +169,6 @@ public class RequiredItemInteraction : InvestigationObject
             }
         }
 
-        // Optionaler direkter Bildwechsel als Fallback
         if (!hasInspectableStateChange &&
             resultImage != null &&
             InvestigationManager.Instance != null)
@@ -188,7 +178,6 @@ public class RequiredItemInteraction : InvestigationObject
             );
         }
 
-        // Erfolgsdialog anzeigen
         ShowDialogue(
             successGermanLines,
             successGermanAudioClips,
@@ -199,8 +188,6 @@ public class RequiredItemInteraction : InvestigationObject
         interactionCompleted = true;
         isInteracting = false;
 
-        // Zustände zuletzt aktualisieren, da dadurch die
-        // aktuelle Interactive-Objects-Gruppe verschwinden kann.
         if (inspectablesToMarkSolved != null)
         {
             foreach (Inspectable inspectable in inspectablesToMarkSolved)
@@ -216,6 +203,16 @@ public class RequiredItemInteraction : InvestigationObject
             {
                 if (inspectable != null)
                     inspectable.SetCompletedState();
+            }
+        }
+
+        // Zugehörige Türen freischalten
+        if (doorsToUnlock != null)
+        {
+            foreach (RoomExitTrigger door in doorsToUnlock)
+            {
+                if (door != null)
+                    door.UnlockDoor(puzzleId);
             }
         }
     }
