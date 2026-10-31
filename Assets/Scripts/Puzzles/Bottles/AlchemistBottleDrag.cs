@@ -1,8 +1,9 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-public class AlchemistBottleDrag :
-    MonoBehaviour,
+[RequireComponent(typeof(RectTransform))]
+[RequireComponent(typeof(CanvasGroup))]
+public class AlchemistBottleDrag : MonoBehaviour,
     IBeginDragHandler,
     IDragHandler,
     IEndDragHandler
@@ -27,24 +28,37 @@ public class AlchemistBottleDrag :
 
     private Transform originalParent;
     private Vector2 originalPosition;
+    private Vector3 originalScale;
+    private Quaternion originalRotation;
+
+    private AlchemistBottleSlot currentSlot;
 
     private void Awake()
     {
         rectTransform = GetComponent<RectTransform>();
+        canvasGroup = GetComponent<CanvasGroup>();
         canvas = GetComponentInParent<Canvas>();
 
-        canvasGroup = GetComponent<CanvasGroup>();
-
-        if (canvasGroup == null)
-        {
-            canvasGroup = gameObject.AddComponent<CanvasGroup>();
-        }
+        originalParent = transform.parent;
+        originalPosition = rectTransform.anchoredPosition;
+        originalScale = rectTransform.localScale;
+        originalRotation = rectTransform.localRotation;
     }
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        originalParent = transform.parent;
-        originalPosition = rectTransform.anchoredPosition;
+        if (canvas == null)
+            return;
+
+        // Ursprüngliche Position nur aktualisieren,
+        // wenn die Flasche nicht in einem Slot liegt.
+        if (currentSlot == null)
+        {
+            originalParent = transform.parent;
+            originalPosition = rectTransform.anchoredPosition;
+            originalScale = rectTransform.localScale;
+            originalRotation = rectTransform.localRotation;
+        }
 
         canvasGroup.blocksRaycasts = false;
 
@@ -78,20 +92,42 @@ public class AlchemistBottleDrag :
     {
         transform.SetParent(originalParent, false);
         rectTransform.anchoredPosition = originalPosition;
+        rectTransform.localScale = originalScale;
+        rectTransform.localRotation = originalRotation;
+    }
+
+    public void ReturnToTrayPosition()
+    {
+        currentSlot = null;
+
+        if (originalParent != null)
+            transform.SetParent(originalParent, false);
+
+        rectTransform.anchoredPosition = originalPosition;
+        rectTransform.localScale = originalScale;
+        rectTransform.localRotation = originalRotation;
+
+        canvasGroup.blocksRaycasts = true;
     }
 
     public void MoveToSlot(AlchemistBottleSlot slot)
     {
+        if (slot == null)
+            return;
+
+        currentSlot = slot;
+
         transform.SetParent(slot.transform, false);
 
-        rectTransform.anchorMin = Vector2.zero;
-        rectTransform.anchorMax = Vector2.one;
+        rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+        rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
         rectTransform.pivot = new Vector2(0.5f, 0.5f);
 
-        rectTransform.offsetMin = Vector2.zero;
-        rectTransform.offsetMax = Vector2.zero;
-
+        rectTransform.anchoredPosition = Vector2.zero;
         rectTransform.localScale = Vector3.one;
         rectTransform.localRotation = Quaternion.identity;
+
+        slot.currentBottle = this;
     }
 }
+

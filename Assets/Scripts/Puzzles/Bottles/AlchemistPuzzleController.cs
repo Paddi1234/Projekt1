@@ -27,22 +27,26 @@ public class AlchemistPuzzleController : MonoBehaviour
 
     private void Start()
     {
-        if (secretCompartment != null)
-            secretCompartment.SetActive(false);
-
-        if (gearItem != null)
-            gearItem.SetActive(false);
-
         if (feedbackText != null)
             feedbackText.text = "";
 
+        // Alle Flaschen in der Szene finden und zuweisen.
+        // Funktioniert auch mit Flaschen in inaktiven UI-Objekten.
         AlchemistBottleDrag[] bottles =
-            GetComponentsInChildren<AlchemistBottleDrag>(true);
+            FindObjectsByType<AlchemistBottleDrag>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None
+            );
 
         foreach (AlchemistBottleDrag bottle in bottles)
         {
             bottle.controller = this;
+            Debug.Log("Controller zugewiesen an: " + bottle.name);
         }
+
+        // Das Geheimfach zunächst verbergen.
+        if (secretCompartment != null)
+            secretCompartment.SetActive(false);
     }
 
     public bool TryPlaceBottle(
@@ -52,28 +56,42 @@ public class AlchemistPuzzleController : MonoBehaviour
         if (isSolved || EventSystem.current == null)
             return false;
 
-        List<RaycastResult> results =
-            new List<RaycastResult>();
-
+        List<RaycastResult> results = new List<RaycastResult>();
         EventSystem.current.RaycastAll(eventData, results);
 
         AlchemistBottleSlot targetSlot = null;
 
         foreach (RaycastResult result in results)
         {
-            targetSlot =
-                result.gameObject.GetComponentInParent
-                <AlchemistBottleSlot>();
+            AlchemistBottleSlot foundSlot =
+                result.gameObject.GetComponentInParent<AlchemistBottleSlot>();
+
+            if (foundSlot != null)
+            {
+                // Nur Slots akzeptieren, die zu diesem Puzzle gehören.
+                foreach (AlchemistBottleSlot slot in slots)
+                {
+                    if (slot == foundSlot)
+                    {
+                        targetSlot = foundSlot;
+                        break;
+                    }
+                }
+            }
 
             if (targetSlot != null)
                 break;
         }
 
         if (targetSlot == null)
+        {
+            Debug.LogWarning("Kein gültiger Slot erkannt!");
             return false;
+        }
+
+        Debug.Log("Slot erkannt: " + targetSlot.name);
 
         PlaceBottle(bottle, targetSlot);
-
         return true;
     }
 
@@ -81,31 +99,48 @@ public class AlchemistPuzzleController : MonoBehaviour
         AlchemistBottleDrag bottle,
         AlchemistBottleSlot targetSlot)
     {
-        AlchemistBottleSlot oldSlot =
-            bottle.transform.parent
-            .GetComponent<AlchemistBottleSlot>();
+        if (bottle == null || targetSlot == null)
+            return;
 
-        if (oldSlot != null && oldSlot != targetSlot)
-            oldSlot.currentBottle = null;
+        // Den Slot ermitteln, in dem die Flasche bisher lag.
+        AlchemistBottleSlot oldSlot = null;
 
-        AlchemistBottleDrag otherBottle =
-            targetSlot.currentBottle;
+        foreach (AlchemistBottleSlot slot in slots)
+        {
+            if (slot != null && slot.currentBottle == bottle)
+            {
+                oldSlot = slot;
+                break;
+            }
+        }
 
+        AlchemistBottleDrag otherBottle = targetSlot.currentBottle;
+
+        // Falls der Zielslot belegt ist, tauschen wir die Flaschen.
         if (otherBottle != null && otherBottle != bottle)
         {
             if (oldSlot != null)
             {
-                oldSlot.currentBottle = otherBottle;
                 otherBottle.MoveToSlot(oldSlot);
+            }
+            else if (bottleTray != null)
+            {
+                otherBottle.transform.SetParent(bottleTray, false);
+                otherBottle.ReturnToTrayPosition();
+                targetSlot.currentBottle = null;
             }
             else
             {
-                if (bottleTray != null)
-                    otherBottle.transform.SetParent(
-                        bottleTray, false);
+                Debug.LogWarning("Bottle Tray ist nicht zugewiesen!");
+                return;
             }
         }
 
+        // Alten Slot freigeben.
+        if (oldSlot != null && oldSlot != targetSlot)
+            oldSlot.currentBottle = null;
+
+        // Flasche im neuen Slot ablegen.
         targetSlot.currentBottle = bottle;
         bottle.MoveToSlot(targetSlot);
 
@@ -159,9 +194,6 @@ public class AlchemistPuzzleController : MonoBehaviour
 
         if (secretCompartment != null)
             secretCompartment.SetActive(true);
-
-        if (gearItem != null)
-            gearItem.SetActive(true);
 
         if (alchemistInspectable != null)
             alchemistInspectable.SetSolvedState();
