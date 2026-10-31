@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using TMPro;
 
@@ -14,6 +15,7 @@ public class DialogueManager : MonoBehaviour
     public PlayerMovementController player;
 
     private string[] currentLines;
+    private string[] currentSpeakers;
     private AudioClip[] currentAudioClips;
     private int currentLineIndex;
 
@@ -47,6 +49,21 @@ public class DialogueManager : MonoBehaviour
         string[] lines,
         AudioClip[] audioClips = null)
     {
+        ShowDialogue(
+            speakerName,
+            lines,
+            audioClips,
+            null
+        );
+    }
+
+    // Dialog mit wechselnden Sprechern öffnen
+    public void ShowDialogue(
+        string defaultSpeaker,
+        string[] lines,
+        AudioClip[] audioClips,
+        string[] speakers)
+    {
         if (lines == null || lines.Length == 0)
             return;
 
@@ -60,19 +77,27 @@ public class DialogueManager : MonoBehaviour
 
         currentLines = lines;
         currentAudioClips = audioClips;
+        currentSpeakers = speakers;
         currentLineIndex = 0;
+
+        // Standardsprecher merken
+        if (currentSpeakers == null ||
+            currentSpeakers.Length == 0)
+        {
+            currentSpeakers = new string[lines.Length];
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                currentSpeakers[i] = defaultSpeaker;
+            }
+        }
 
         dialoguePanel.SetActive(true);
         dialoguePanel.transform.SetAsLastSibling();
 
-        if (speakerNameText != null)
-        {
-            speakerNameText.text = speakerName;
-        }
-
         ShowCurrentLine();
 
-        // Bewegung sperren, solange der Dialog offen ist.
+        // Bewegung sperren, solange der Dialog offen ist
         if (player != null)
         {
             player.LockMovement();
@@ -92,6 +117,20 @@ public class DialogueManager : MonoBehaviour
             return;
         }
 
+        // Sprechernamen aktualisieren
+        if (speakerNameText != null)
+        {
+            if (currentSpeakers != null &&
+                currentLineIndex < currentSpeakers.Length &&
+                !string.IsNullOrEmpty(
+                    currentSpeakers[currentLineIndex]))
+            {
+                speakerNameText.text =
+                    currentSpeakers[currentLineIndex];
+            }
+        }
+
+        // Dialogtext anzeigen
         if (dialogueText != null)
         {
             dialogueText.text =
@@ -167,6 +206,7 @@ public class DialogueManager : MonoBehaviour
         }
 
         currentLines = null;
+        currentSpeakers = null;
         currentAudioClips = null;
         currentLineIndex = 0;
 
