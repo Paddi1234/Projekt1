@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿
+using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
 
@@ -6,6 +7,10 @@ public class PlayerMovementController : MonoBehaviour
 {
     [Header("Movement")]
     public float moveSpeed = 5f;
+
+    [Header("Animation")]
+    private Animator animator;
+    private SpriteRenderer spriteRenderer;
 
     private float targetX;
     private bool isMoving;
@@ -17,6 +22,21 @@ public class PlayerMovementController : MonoBehaviour
     private void Start()
     {
         targetX = transform.position.x;
+
+        animator = GetComponentInChildren<Animator>();
+        spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+
+        if (animator == null)
+        {
+            Debug.LogWarning("No Animator found on Player!");
+        }
+
+        if (spriteRenderer == null)
+        {
+            Debug.LogWarning("No SpriteRenderer found on Player!");
+        }
+
+        UpdateWalkingAnimation();
     }
 
     private void Update()
@@ -27,12 +47,16 @@ public class PlayerMovementController : MonoBehaviour
             if (!movementLocked)
                 LockMovement();
 
+            UpdateWalkingAnimation();
             return;
         }
 
         // Eine explizit gesetzte Sperre nicht automatisch aufheben.
         if (movementLocked)
+        {
+            UpdateWalkingAnimation();
             return;
+        }
 
         if (Mouse.current != null &&
             Mouse.current.leftButton.wasPressedThisFrame)
@@ -41,6 +65,21 @@ public class PlayerMovementController : MonoBehaviour
         }
 
         MoveToTarget();
+
+        UpdateWalkingAnimation();
+    }
+
+    private void UpdateWalkingAnimation()
+    {
+        if (animator == null)
+            return;
+
+        bool shouldWalk =
+            isMoving &&
+            !movementLocked &&
+            !IsBlockingUIOpen();
+
+        animator.SetBool("IsWalking", shouldWalk);
     }
 
     private bool IsBlockingUIOpen()
@@ -78,19 +117,6 @@ public class PlayerMovementController : MonoBehaviour
 
     private void HandleClick()
     {
-        // Klicks auf UI-Elemente dürfen keine Bewegung in der Welt auslösen.
-        //if (EventSystem.current != null &&
-        //EventSystem.current.IsPointerOverGameObject())
-        //{
-        //isMoving = false;
-        //targetInteractable = null;
-        //targetInspectable = null;
-        //return;
-        //}
-
-        //if (Camera.main == null)
-        //return;
-
         Vector2 mousePosition =
             Mouse.current.position.ReadValue();
 
@@ -153,6 +179,19 @@ public class PlayerMovementController : MonoBehaviour
         if (movementLocked || !isMoving)
             return;
 
+        // Blickrichtung an Bewegungsrichtung anpassen.
+        // Originalgrafik schaut nach links.
+        if (spriteRenderer != null)
+        {
+            float direction = targetX - transform.position.x;
+
+            if (direction > 0.01f)
+                spriteRenderer.flipX = true;
+
+            else if (direction < -0.01f)
+                spriteRenderer.flipX = false;
+        }
+
         float newX = Mathf.MoveTowards(
             transform.position.x,
             targetX,
@@ -200,6 +239,8 @@ public class PlayerMovementController : MonoBehaviour
         targetInteractable = null;
         targetInspectable = null;
 
+        UpdateWalkingAnimation();
+
         Debug.Log("PLAYER MOVEMENT LOCKED");
     }
 
@@ -211,6 +252,8 @@ public class PlayerMovementController : MonoBehaviour
             return;
 
         movementLocked = false;
+
+        UpdateWalkingAnimation();
 
         Debug.Log("PLAYER MOVEMENT UNLOCKED");
     }
